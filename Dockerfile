@@ -20,6 +20,7 @@ RUN apt-get update \
         python3-numpy \
         python3-pandas \
         python3-scipy \
+        python3-yaml \
         tmux \
     && rm -rf /var/lib/apt/lists/*
 
@@ -38,6 +39,7 @@ RUN apt-get update \
         libgz-physics7-dartsim \
         libgz-rendering8-ogre1 \
         libgz-rendering8-ogre2 \
+        ros-humble-actuator-msgs \
         ros-humble-ament-index-python \
         ros-humble-geometry-msgs \
         ros-humble-launch \
@@ -54,6 +56,7 @@ RUN apt-get update \
         ros-humble-sensor-msgs-py \
         ros-humble-std-msgs \
         ros-humble-tf2-ros \
+        ros-humble-visualization-msgs \
     && rm -rf /var/lib/apt/lists/*
 
 # Configura l'identità Git nel container.
@@ -65,7 +68,7 @@ RUN git config --global user.name "Gianmaria Caprioli" \
 
 # Repository e branch iniziali.
 ARG ASV_SIMULATOR_REPOSITORY=https://github.com/gianmariacaprioli/asv_simulator.git
-ARG ASV_SIMULATOR_BRANCH=map_generator_feature
+ARG ASV_SIMULATOR_BRANCH=main
 
 ARG VESSEL_SYSTEM_REPOSITORY=https://github.com/gianmariacaprioli/vessel_system.git
 ARG VESSEL_SYSTEM_BRANCH=main
