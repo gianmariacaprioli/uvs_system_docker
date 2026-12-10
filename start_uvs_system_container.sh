@@ -3,13 +3,10 @@
 set -e
 
 CONTAINER_NAME="uvs_system"
-IMAGE_NAME="usv_system:v3"
+IMAGE_NAME="uvs_system:v4"
 
 HOST_VESSEL_WS="${HOME}/vessel_ws"
 CONTAINER_VESSEL_WS="/root/vessel_ws"
-
-# Create the shared workspace on the host if it does not exist
-mkdir -p "${HOST_VESSEL_WS}"
 
 # Allow Docker containers to access the host X server
 if [ -z "${DISPLAY:-}" ]; then
@@ -21,7 +18,9 @@ fi
 # If the container already exists
 # =========================================================
 
-if docker ps -a --format '{{.Names}}' | grep -qx "${CONTAINER_NAME}"; then
+CONTAINER_NAMES=$(docker ps -a --format '{{.Names}}') || exit 1
+
+if grep -Fxq "${CONTAINER_NAME}" <<< "${CONTAINER_NAMES}"; then
 
     # Start it if it is stopped
     if ! docker ps --format '{{.Names}}' | grep -qx "${CONTAINER_NAME}"; then
@@ -41,12 +40,12 @@ fi
 # =========================================================
 
 if ! docker image inspect "${IMAGE_NAME}" >/dev/null 2>&1; then
-    echo "ERROR: Docker image '${IMAGE_NAME}' was not found."
-    echo
-    docker images
+    echo "ERROR: Docker image '${IMAGE_NAME}' was not found." >&2
+    echo "Build it with: docker build -t ${IMAGE_NAME} ." >&2
     exit 1
 fi
 
+mkdir -p "${HOST_VESSEL_WS}"
 
 echo "Creating persistent container '${CONTAINER_NAME}'..."
 

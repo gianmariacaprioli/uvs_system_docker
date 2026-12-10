@@ -15,8 +15,10 @@ By default, the Dockerfile clones the `main` branch of both repositories:
 /root/ros2_ws/src/vessel_system -> vessel_system/main
 ```
 
-The repositories are cloned when the image is built. Reopening an existing
-container does not clone, pull, or switch them automatically.
+The image builds both repositories directly from the selected refs. Changes to
+models, meshes, launch files, and RViz profiles go in their source repositories.
+Push those commits to the selected refs before building the image. Reopening
+an existing container continues to use its existing checkouts.
 
 The repository URLs and branches can be overridden with these build arguments:
 
@@ -32,19 +34,18 @@ VESSEL_SYSTEM_BRANCH
 From this directory, build the image used by `start_uvs_system_container.sh`:
 
 ```bash
-cd /home/jim/Desktop/uvs_system_docker
 
 docker build --no-cache \
   --build-arg ASV_SIMULATOR_BRANCH=main \
   --build-arg VESSEL_SYSTEM_BRANCH=main \
-  -t usv_system_docker:v3 .
+  -t uvs_system:v4 .
 ```
 
 Both branch arguments are already `main` by default, so the shorter equivalent
 command is:
 
 ```bash
-docker build --no-cache -t usv_system_docker:v3 .
+docker build --no-cache -t uvs_system:v4 .
 ```
 
 Using `--no-cache` ensures that the clone step retrieves the current remote
@@ -59,7 +60,7 @@ For example, to build the map feature branch while keeping `vessel_system` on
 docker build --no-cache \
   --build-arg ASV_SIMULATOR_BRANCH=map_generator_feature \
   --build-arg VESSEL_SYSTEM_BRANCH=main \
-  -t usv_system_docker:v3 .
+  -t uvs_system:v4 .
 ```
 
 ## Start the persistent container
@@ -74,7 +75,6 @@ host networking, X11, devices, and GPU access when available, and mounts:
 Start or reopen it with:
 
 ```bash
-cd /home/jim/Desktop/uvs_system_docker
 ./start_uvs_system_container.sh
 ```
 
@@ -149,7 +149,7 @@ docker run --rm -it \
   -e DISPLAY \
   -e QT_X11_NO_MITSHM=1 \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
-  usv_system_docker:v3
+  uvs_system:v4
 ```
 
 When X11 access is no longer needed, revoke it with:
@@ -159,6 +159,15 @@ xhost -si:localuser:root
 ```
 
 ## Gazebo package selection
+
+The AMD64 ROS Humble/Jammy base is pinned by digest. The image installs
+Gazebo Sim 8.15.0 and DART 7.9.0. The Dockerfile retrieves the four Sim
+packages from the OSRF archive, checks their SHA-256 digests, and pins the
+Sim package family in APT to keep the ROS bridge installation on 8.15.0.
+When upgrading Sim, update the version, APT pin, and all four checksums
+together. The build checks the installed Gazebo Sim version before cloning
+the workspace. Packages outside the explicit pins still follow their APT
+repositories.
 
 Do not install the generic `ros-humble-ros-gz`,
 `ros-humble-ros-gz-sim`, or `ros-humble-ros-gz-bridge` packages in this image.
