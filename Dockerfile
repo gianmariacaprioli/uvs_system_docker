@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+
 # Keep the amd64 base image immutable. Update this digest deliberately when
 # changing the ROS/Jammy base, rather than following the moving tag.
 FROM ros:humble-ros-base-jammy@sha256:82a392264742a757c697c11b2ec9967dc856f60c87bd14fe2e889b0b767bf1c1
@@ -40,6 +42,7 @@ RUN apt-get update \
         git \
         gnupg \
         libgl1-mesa-dri \
+        openssh-client \
         python3-colcon-common-extensions \
         python3-numpy \
         python3-pandas \
@@ -130,17 +133,20 @@ RUN git config --global user.name "Gianmaria Caprioli" \
     && git config --global push.default simple
 
 # Repository e branch iniziali.
-ARG ASV_SIMULATOR_REPOSITORY=https://github.com/gianmariacaprioli/asv_simulator.git
+ARG ASV_SIMULATOR_REPOSITORY=git@github.com:gianmariacaprioli/asv_simulator.git
 ARG ASV_SIMULATOR_BRANCH=main
 
-ARG VESSEL_SYSTEM_REPOSITORY=https://github.com/gianmariacaprioli/vessel_system.git
+ARG VESSEL_SYSTEM_REPOSITORY=git@github.com:gianmariacaprioli/vessel_system.git
 ARG VESSEL_SYSTEM_BRANCH=main
 
-# Clona direttamente i branch richiesti.
+# GitHub public host key, as published in the GitHub SSH fingerprints documentation.
+COPY docker/github_known_hosts /etc/ssh/ssh_known_hosts
+
+# Clone the requested branches using the SSH agent during the build.
 #
 # Non viene utilizzato --single-branch, quindi sarà possibile recuperare e
 # selezionare anche gli altri branch remoti.
-RUN mkdir -p /root/ros2_ws/src \
+RUN --mount=type=ssh,required=true mkdir -p /root/ros2_ws/src \
     && git clone \
         --branch "${ASV_SIMULATOR_BRANCH}" \
         "${ASV_SIMULATOR_REPOSITORY}" \
@@ -149,6 +155,13 @@ RUN mkdir -p /root/ros2_ws/src \
         --branch "${VESSEL_SYSTEM_BRANCH}" \
         "${VESSEL_SYSTEM_REPOSITORY}" \
         /root/ros2_ws/src/vessel_system
+
+# Runtime pushes use the dedicated encrypted key directly and prompt
+# for its passphrase, independently of the build-time agent.
+RUN for repo in asv_simulator vessel_system; do \
+        git -C "/root/ros2_ws/src/${repo}" config core.sshCommand \
+          "ssh -o IdentityAgent=none -o IdentitiesOnly=yes -o BatchMode=no -i /root/.ssh/uvs_github_ed25519" || exit 1; \
+    done
 
 COPY docker/entrypoint.sh /ros_entrypoint_workspace.sh
 

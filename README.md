@@ -31,11 +31,15 @@ VESSEL_SYSTEM_BRANCH
 
 ## Build the image
 
+The default Git URLs use SSH. Load a GitHub-authorized key into the host
+SSH agent before building, and run Docker from the same terminal. BuildKit
+exposes the agent only during the clone step. The image contains GitHub's
+published public host key to verify the server.
+
 From this directory, build the image used by `start_uvs_system_container.sh`:
 
 ```bash
-
-docker build --no-cache \
+docker build --ssh default --no-cache \
   --build-arg ASV_SIMULATOR_BRANCH=main \
   --build-arg VESSEL_SYSTEM_BRANCH=main \
   -t uvs_system:v4 .
@@ -45,7 +49,7 @@ Both branch arguments are already `main` by default, so the shorter equivalent
 command is:
 
 ```bash
-docker build --no-cache -t uvs_system:v4 .
+docker build --ssh default --no-cache -t uvs_system:v4 .
 ```
 
 Using `--no-cache` ensures that the clone step retrieves the current remote
@@ -57,7 +61,7 @@ For example, to build the map feature branch while keeping `vessel_system` on
 `main`:
 
 ```bash
-docker build --no-cache \
+docker build --ssh default --no-cache \
   --build-arg ASV_SIMULATOR_BRANCH=map_generator_feature \
   --build-arg VESSEL_SYSTEM_BRANCH=main \
   -t uvs_system:v4 .
@@ -87,6 +91,30 @@ docker stop uvs_system
 docker rm uvs_system
 ./start_uvs_system_container.sh
 ```
+
+## Push from the running container
+
+Create a dedicated SSH key inside the running container and enter a nonempty
+passphrase when prompted.
+
+```bash
+docker exec -it uvs_system ssh-keygen -t ed25519 -f /root/.ssh/uvs_github_ed25519 -C uvs_system
+docker exec uvs_system cat /root/.ssh/uvs_github_ed25519.pub
+```
+
+Add the public key to the GitHub account that has write access to both
+repositories, under **SSH and GPG keys**. The private key remains in the
+running container. The Git configuration in both cloned repositories
+bypasses the SSH agent and uses this dedicated key, so each push prompts for
+its passphrase.
+
+```bash
+docker exec -it uvs_system git -C /root/ros2_ws/src/asv_simulator push origin main
+docker exec -it uvs_system git -C /root/ros2_ws/src/vessel_system push origin main
+```
+
+Creating the key is a one-time step per container. Set up a fresh key after
+replacing the container.
 
 ## Shell setup
 
